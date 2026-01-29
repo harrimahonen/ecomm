@@ -1,0 +1,47 @@
+services:
+
+  db:
+    build: ./db
+    # set shared memory limit when using docker compose
+    shm_size: 128mb
+    environment:
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    networks:
+      - ecomm-net
+    volumes:
+      - ecomm-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready", "-U postgres"]
+      interval: 2s
+      timeout: 10s
+      retries: 5
+  server:
+    build: ./server
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: db
+    depends_on:
+      - db
+    networks:
+      - ecomm-net
+  flyway:
+    image: docker.io/flyway/flyway:latest-alpine-mongo
+    depends_on:
+      db:
+        condition: service_healthy
+    command: [ "-url=jdbc:postgresql://db:5432/ecomm",
+               "-user=ecomm",
+               "-password=ecomm",
+               "-baselineOnMigrate=true","migrate" ]
+    volumes:
+      - ./db/migrations:/flyway/sql
+    networks:
+      - ecomm-net
+networks:
+  ecomm-net:
+volumes:
+  ecomm-data:
